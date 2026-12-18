@@ -1,0 +1,130 @@
+FACIAL EXPRESSION RECOGNITION - PROJECT RUN GUIDE
+================================================
+
+1. OPEN PROJECT AND START ENVIRONMENT
+-------------------------------------
+cd D:\face-exp-resnet-cli
+
+# Create the virtual environment (only the first time)
+python -m venv .venv
+
+# Activate it
+.\.venv\Scripts\Activate.ps1
+
+2. INSTALL PACKAGES
+-------------------
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+
+# Install web application and face detection dependencies (if not already installed)
+python -m pip install fastapi uvicorn python-multipart mediapipe
+
+# Check PyTorch, CUDA and GPU
+python cli.py check
+
+3. START MODEL TRAINING
+-----------------------
+# Starts a new training run and saves its files separately.
+# Existing checkpoints_perf files are not overwritten.
+python cli.py train --data-root Dataset --device cuda --epochs 35 --batch-size 32 --workers 4 --val-fraction 0.15 --backbone-lr 1e-4 --head-lr 5e-4 --weight-decay 1e-4 --grad-clip 1.0 --label-smoothing 0.05 --class-weighting sqrt-inverse --patience 8 --min-delta 0.001 --output-dir checkpoints_v3
+
+4. TEST THE NEWLY TRAINED MODEL
+-------------------------------
+python cli.py evaluate --data-root Dataset --checkpoint checkpoints_v3\best_model.pth --device cuda --batch-size 64 --workers 4 --output logs_v3\confusion_matrix.csv
+
+5. TEST THE EXISTING BEST MODEL (V2)
+------------------------------------
+python cli.py evaluate --data-root Dataset --checkpoint checkpoints_perf\best_model.pth --device cuda --batch-size 64 --workers 4 --output logs_perf\confusion_matrix.csv
+
+6. PREDICT AN ACTUAL IMAGE
+--------------------------
+# Replace sample1.jpg with the path to your image.
+python cli.py predict --checkpoint checkpoints_perf\best_model.pth --image sample1.jpg --device cuda --top-k 7
+
+# Example using an image elsewhere on your computer:
+python cli.py predict --checkpoint checkpoints_perf\best_model.pth --image "D:\Photos\face.jpg" --device cuda --top-k 7
+
+7. RUN THE FULL ABLATION STUDY
+------------------------------
+# Evaluates all readable images in Dataset/test (not only 100 images).
+python -m experiments.run_pipeline_ablation --data-dir Dataset/test --limit 0
+
+# Optional: quick test on only 100 images.
+python -m experiments.run_pipeline_ablation --data-dir Dataset/test --limit 100
+
+# Results are saved in:
+# results\pipeline_ablation_latest.json
+# results\pipeline_ablation_latest.csv
+
+8. RUN CONFIDENCE CALIBRATION
+-----------------------------
+# Use a separate labelled calibration dataset.
+python -m experiments.calibrate_temperature --data-dir Dataset/calibration
+
+# Calibration folder structure must contain the seven class folders:
+# Dataset\calibration\anger
+# Dataset\calibration\disgust
+# Dataset\calibration\fear
+# Dataset\calibration\happiness
+# Dataset\calibration\neutral
+# Dataset\calibration\sadness
+# Dataset\calibration\surprise
+
+# Do not use Dataset/train, Dataset/validation or Dataset/test for calibration.
+# Calibration results are saved in:
+# results\temperature_calibration.json
+
+9. START THE FACESENSE AI WEB APPLICATION
+-----------------------------------------
+# Run these one-time frontend setup commands if node_modules is not present.
+cd D:\face-exp-resnet-cli\frontend
+npm install
+cd ..
+
+# TERMINAL 1: Start the FastAPI backend from the project root.
+# Keep this terminal open while using the application.
+cd D:\face-exp-resnet-cli
+.\.venv\Scripts\Activate.ps1
+python -m uvicorn api:app --host 127.0.0.1 --port 8000
+
+# TERMINAL 2: Open another VS Code terminal and start the React frontend.
+cd D:\face-exp-resnet-cli\frontend
+npm start
+
+# Open the application in your browser:
+# http://localhost:3000
+
+# API access key:
+# On the first backend start, the application creates a .env file in the project root
+# and prints a message in the backend terminal.
+# Open .env, copy the value after FACESENSE_API_KEY= and enter it on the app login screen.
+# Keep .env private. Do not share the key or commit .env to Git.
+
+# Optional: access the app through VS Code Port Forwarding.
+# Forward ports 3000 and 8000 in the VS Code Ports panel.
+# Use the forwarded HTTPS backend URL as API_URL in frontend/src/App.jsx.
+# Add the exact forwarded HTTPS frontend URL (port 3000) to allow_origins in api.py.
+# Keep the backend and frontend terminals running.
+
+10. USE THE APPLICATION FEATURES
+--------------------------------
+# These features are available inside the web application; no separate CLI command is needed:
+# - Face detection, face cropping and multiple-face analysis
+# - Grad-CAM visualisation and face-quality checks
+# - Live webcam analysis
+# - Prediction history and expression distribution
+# - Model evaluation and ablation study dashboards
+# - Privacy mode, optional image storage and automatic retention
+# - Confidence calibration status and uncertainty indicators
+
+NOTE
+----
+- Run CLI and experiment commands from the project root folder, where cli.py, Dataset and face_exp_cli are located.
+- Use checkpoints_perf\best_model.pth for the existing best ResNet18 V2 model.
+- New training is saved in checkpoints_v3 so the existing V2 checkpoint remains untouched.
+- The ablation study uses the full test folder when --limit 0 is specified. Face-crop variants may have fewer samples if no face is detected.
+- Calibration requires a separate labelled Dataset\calibration folder. Do not reuse train, validation or test images.
+- The calibration script fits temperature scaling; it does not retrain or change the model weights.
+- The web application uses checkpoints_perf\best_model.pth by default. Training checkpoints_v3 does not automatically switch the web application to the new checkpoint.
+- For CPU-only execution, replace --device cuda with --device cpu in the CLI commands.
+- Keep two terminals open while using the web application: one for FastAPI and one for React.

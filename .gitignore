@@ -1,0 +1,60 @@
+cat > .gitignore <<'EOF'
+# Python cache and temporary files
+__pycache__/
+*.py[cod]
+*.tmp
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Python environments
+.venv/
+venv/
+env/
+
+# Sensitive configuration and credentials
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+api_keys.json
+secrets/
+
+# Datasets and uploaded facial images
+Dataset/
+uploads/
+uploads.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+
+# Generated results and training logs
+results/
+logs/
+logs_*/
+runs/
+
+# Checkpoints
+/checkpoints/
+/checkpoints_*/
+!/checkpoints_perf/
+/checkpoints_perf/*
+!/checkpoints_perf/best_model.pth
+
+# Frontend dependencies and build files
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/build/
+
+# Temporary and operating system files
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+Desktop.ini
+EOF
